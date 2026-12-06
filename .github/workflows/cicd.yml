@@ -1,0 +1,72 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cicd-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, Deploy and Test
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+
+    env:
+      TF_IN_AUTOMATION: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Verify environment
+        run: |
+          docker version
+          terraform version
+
+      - name: Build Docker image
+        run: |
+          docker build -t cicd-flask-image:1.0 .
+          docker images cicd-flask-image
+
+      - name: Terraform Init
+        run: |
+          mkdir -p "$HOME/.local/state/cicd-pipeline-integration"
+          terraform init -input=false -reconfigure \
+            -backend-config="path=$HOME/.local/state/cicd-pipeline-integration/terraform.tfstate"
+
+      - name: Terraform Format and Validate
+        run: |
+          terraform fmt -check
+          terraform validate
+
+      - name: Terraform Plan
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Terraform Apply
+        run: terraform apply -input=false tfplan
+
+      - name: Verify Docker containers
+        run: |
+          docker ps --filter network=cicd-app-network
+          docker network inspect cicd-app-network
+
+      - name: Test application
+        shell: bash
+        run: |
+          curl --fail --retry 12 --retry-connrefused --retry-delay 2 http://localhost:18080/
+          echo
+          response=$(curl --fail --retry 12 --retry-connrefused --retry-delay 2 http://localhost:18080/health)
+          echo "$response"
+          echo "$response" | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "healthy"'
+          docker exec cicd-nginx wget -qO- http://cicd-flask-app:5000/health
+          echo "All application tests passed."

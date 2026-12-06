@@ -1,4 +1,6 @@
 terraform {
+  backend "local" {}
+
   required_providers {
     docker = {
       source  = "kreuzwerker/docker"
@@ -10,12 +12,12 @@ terraform {
 provider "docker" {}
 
 resource "docker_network" "app_network" {
-  name   = "secure-app-network"
+  name   = "cicd-app-network"
   driver = "bridge"
 }
 
 data "docker_image" "flask" {
-  name = "secure-flask-app:1.0"
+  name = "cicd-flask-image:1.0"
 }
 
 resource "docker_image" "nginx" {
@@ -24,7 +26,7 @@ resource "docker_image" "nginx" {
 }
 
 resource "docker_container" "flask" {
-  name  = "flask-app"
+  name  = "cicd-flask-app"
   image = data.docker_image.flask.id
 
   networks_advanced {
@@ -33,12 +35,12 @@ resource "docker_container" "flask" {
 }
 
 resource "docker_container" "nginx" {
-  name  = "secure-nginx"
+  name  = "cicd-nginx"
   image = docker_image.nginx.image_id
 
   ports {
     internal = 80
-    external = 8080
+    external = 18080
     ip       = "127.0.0.1"
   }
 
@@ -61,9 +63,9 @@ resource "docker_container" "nginx" {
 }
 
 output "application_url" {
-  value = "http://localhost:8080"
+  value = "http://localhost:18080"
 }
 
 output "health_url" {
-  value = "http://localhost:8080/health"
+  value = "http://localhost:18080/health"
 }
