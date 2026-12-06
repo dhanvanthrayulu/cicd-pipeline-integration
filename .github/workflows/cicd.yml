@@ -16,7 +16,7 @@ concurrency:
 jobs:
   deploy:
     name: Build, Deploy and Test
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ${{ vars.DEPLOY_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     env:
@@ -27,6 +27,12 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
+
+      - name: Setup Terraform
+        if: runner.environment == 'github-hosted'
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
 
       - name: Verify environment
         run: |
