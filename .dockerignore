@@ -1,0 +1,11 @@
+.git/
+.github/
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+.env
+*.pem
+*.key
+__pycache__/
+.venv/
